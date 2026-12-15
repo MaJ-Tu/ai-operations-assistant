@@ -1,6 +1,8 @@
 
 import json
 import os
+import logging
+logger = logging.getLogger(__name__)
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -24,6 +26,7 @@ def run_agent_with_tools(user_request):
         raise ValueError("OPENAI_MODEL is not configured.")
 
     client = OpenAI(api_key=api_key)
+    logger.info("Agent started processing a request.")
     tools = get_available_tools()
 
     instructions = (
@@ -52,17 +55,28 @@ def run_agent_with_tools(user_request):
 
         # No more tool calls: return the final AI answer
         if not function_calls:
+            logger.info("Agent finished processing the request.")
             return response.output_text
 
         tool_outputs = []
 
         for call in function_calls:
+            logger.info("Agent selected tool: %s", call.name)
+
             try:
                 result = execute_tool(
                     call.name,
                     call.arguments
                 )
+
+                logger.info("Tool executed successfully: %s", call.name)
+
             except (ValueError, json.JSONDecodeError) as error:
+                logger.warning(
+                    "Tool execution rejected: %s. Reason: %s",
+                    call.name,
+                    error
+                )
                 result = {"error": str(error)}
 
             tool_outputs.append({

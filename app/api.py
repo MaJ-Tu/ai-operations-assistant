@@ -5,6 +5,9 @@ from pydantic import BaseModel
 from app.agents.health_analyzer import analyze_server_health
 from app.agents.llm_client import generate_ai_analysis
 from app.tools.server_health import get_server_health
+from app.logging_config import configure_logging
+
+configure_logging()
 
 class AgentRequest(BaseModel):
     request: str

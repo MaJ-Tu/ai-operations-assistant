@@ -38,3 +38,28 @@ def test_invalid_arguments_type():
     with pytest.raises(ValueError):
         execute_tool("health_analyzer", ["invalid"])
 
+def test_destructive_tools_are_not_registered():
+    tools = get_available_tools()
+    names = [tool["name"] for tool in tools]
+
+    forbidden_tools = [
+        "delete_files",
+        "restart_server",
+        "shutdown_server",
+        "execute_command"
+    ]
+
+    for tool in forbidden_tools:
+        assert tool not in names
+
+
+def test_unknown_tool_is_rejected():
+    with pytest.raises(ValueError, match="Unknown tool"):
+        execute_tool("delete_files")
+
+
+def test_invalid_json_arguments_are_rejected():
+    import json
+
+    with pytest.raises(json.JSONDecodeError):
+        execute_tool("health_analyzer", "{invalid-json}")
