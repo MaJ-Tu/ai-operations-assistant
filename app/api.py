@@ -1,13 +1,18 @@
 
-from fastapi import FastAPI
-from app.agents.assistant import run_agent
+import logging
+import time
+
+from fastapi import FastAPI,Request
 from pydantic import BaseModel
+
+from app.agents.assistant import run_agent
 from app.agents.health_analyzer import analyze_server_health
 from app.agents.llm_client import generate_ai_analysis
 from app.tools.server_health import get_server_health
 from app.logging_config import configure_logging
 
 configure_logging()
+logger = logging.getLogger(__name__)
 
 class AgentRequest(BaseModel):
     request: str
@@ -17,7 +22,41 @@ app = FastAPI(
     description="Linux server health monitoring API",
     version="0.2.0"
 )
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start_time = time.perf_counter()
 
+    method = request.method
+    path = request.url.path
+
+    logger.info(
+        "HTTP request started: %s %s",
+        method,
+        path
+    )
+
+    try:
+        response = await call_next(request)
+
+        duration = (time.perf_counter() - start_time) * 1000
+
+        logger.info(
+            "HTTP request completed: %s %s - Status: %s - Duration: %.2fms",
+            method,
+            path,
+            response.status_code,
+            duration
+        )
+
+        return response
+
+    except Exception:
+        logger.exception(
+            "HTTP request failed: %s %s",
+            method,
+            path
+        )
+        raise
 
 @app.get("/")
 def root():
