@@ -6,6 +6,7 @@ from fastapi import FastAPI,Request
 from pydantic import BaseModel
 
 from app.agents.assistant import run_agent
+from app.agents.health_graph import run_health_graph
 from app.agents.health_analyzer import analyze_server_health
 from app.agents.llm_client import generate_ai_analysis
 from app.tools.server_health import get_server_health
@@ -87,3 +88,20 @@ def ai_analyze():
 @app.post("/agent/ask")
 def ask_agent(payload: AgentRequest):
     return run_agent(payload.request)
+@app.get("/agent/health-graph")
+def agent_health_graph():
+    logger.info("Starting LangGraph health workflow")
+
+    result = run_health_graph()
+
+    logger.info(
+        "LangGraph health workflow completed: %s",
+        result["analysis"]["status"]
+    )
+
+    return {
+        "server_status": result["analysis"]["status"],
+        "server_report": result["server_report"],
+        "analysis": result["analysis"],
+        "final_response": result["final_response"]
+    }

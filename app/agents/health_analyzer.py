@@ -2,9 +2,10 @@
 from app.tools.server_health import get_server_health
 
 
-def analyze_server_health():
+def analyze_server_health(health=None):
 
-    health = get_server_health()
+    if health is None:
+        health = get_server_health()
 
     findings = []
 
