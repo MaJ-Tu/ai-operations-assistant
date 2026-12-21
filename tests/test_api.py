@@ -18,6 +18,9 @@ def test_agent_health_graph_endpoint():
             "cpu": {},
             "services": []
         },
+    "recommendations": [
+        "Verify firewall configuration."
+    ],
         "final_response": "Server health is good. No action required."
     }
 
@@ -35,3 +38,4 @@ def test_agent_health_graph_endpoint():
     assert data["server_report"] == fake_result["server_report"]
     assert data["analysis"] == fake_result["analysis"]
     assert data["final_response"] == fake_result["final_response"]
+    assert data["recommendations"] == fake_result["recommendations"]

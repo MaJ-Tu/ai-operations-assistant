@@ -103,5 +103,6 @@ def agent_health_graph():
         "server_status": result["analysis"]["status"],
         "server_report": result["server_report"],
         "analysis": result["analysis"],
+        "recommendations": result["recommendations"],
         "final_response": result["final_response"]
     }

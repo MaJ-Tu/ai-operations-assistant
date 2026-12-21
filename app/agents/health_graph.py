@@ -6,6 +6,7 @@ from app.agents.health_analyzer import analyze_server_health
 class HealthState(TypedDict):
     server_report: dict
     analysis: dict
+    recommendations: list
     final_response: str
 def collect_server_health(state: HealthState):
     server_report = get_server_health()
@@ -18,6 +19,51 @@ def analyze_health(state: HealthState):
 
     return {
         "analysis": analysis
+    }
+def generate_recommendations(state: HealthState):
+    recommendations = []
+
+    for finding in state["analysis"]["findings"]:
+
+        component = finding["component"]
+        severity = finding["severity"]
+
+        if component == "disk":
+            recommendations.append(
+                "Check large files and log files. "
+                "Identify what is consuming disk space."
+            )
+
+        elif component == "memory":
+            recommendations.append(
+                "Identify processes consuming the most memory "
+                "and investigate possible memory leaks."
+            )
+
+        elif component == "cpu":
+            recommendations.append(
+                "Identify processes with high CPU usage "
+                "and investigate system load."
+            )
+
+        elif component == "sshd":
+            recommendations.append(
+                "Check SSH service status and investigate why it is inactive."
+            )
+
+        elif component == "firewalld":
+            recommendations.append(
+                "Verify firewall configuration and confirm that "
+                "network access is properly protected."
+            )
+
+    if not recommendations:
+        recommendations.append(
+            "No immediate action required. Continue monitoring the server."
+        )
+
+    return {
+        "recommendations": recommendations
     }
 def decide_next_step(state: HealthState):
 
@@ -53,6 +99,7 @@ def build_health_graph():
 
     graph.add_node("collect_server_health", collect_server_health)
     graph.add_node("analyze_health", analyze_health)
+    graph.add_node("generate_recommendations", generate_recommendations)
 
     graph.add_node("healthy_response", healthy_response)
     graph.add_node("warning_response", warning_response)
@@ -60,9 +107,10 @@ def build_health_graph():
 
     graph.add_edge(START, "collect_server_health")
     graph.add_edge("collect_server_health", "analyze_health")
+    graph.add_edge("analyze_health", "generate_recommendations")
 
     graph.add_conditional_edges(
-        "analyze_health",
+        "generate_recommendations",
         decide_next_step,
         {
             "healthy": "healthy_response",
@@ -82,6 +130,7 @@ def run_health_graph():
     initial_state = {
         "server_report": {},
         "analysis": {},
+        "recommendations": [],
         "final_response": ""
     }
 
@@ -96,5 +145,11 @@ if __name__ == "__main__":
 
     print("\nHEALTH ANALYSIS:")
     print(result["analysis"])
+
     print("\nFINAL RESPONSE:")
     print(result["final_response"])
+
+    print("\nRECOMMENDATIONS:")
+
+    for recommendation in result["recommendations"]:
+        print(f"- {recommendation}")
