@@ -43,7 +43,27 @@ def get_available_tools():
 
     return tools
 
-
+def get_ollama_tools():
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": name,
+                "description": (
+                    tool["description"]
+                    + " This function takes no arguments. "
+                    + "Always call it with an empty arguments object {}."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": False
+                }
+            }
+        }
+        for name, tool in TOOL_REGISTRY.items()
+    ]
 # Execute only registered tools
 def execute_tool(tool_name, arguments=None):
 
