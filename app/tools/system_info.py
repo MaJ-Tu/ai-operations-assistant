@@ -2,7 +2,7 @@
 import platform
 import shutil
 import os
-
+import psutil
 
 def get_system_info():
     """Return basic information about the Linux server."""
@@ -53,7 +53,12 @@ def get_cpu_load():
         "load_15min": load_15,
         "cpu_count": os.cpu_count(),
     }
+def get_cpu_utilization():
+    """Return CPU utilization percentage."""
 
+    utilization = psutil.cpu_percent(interval=0.5)
+
+    return round(utilization, 2)
 
 if __name__ == "__main__":
     print("=== SYSTEM INFORMATION ===")
@@ -64,4 +69,6 @@ if __name__ == "__main__":
 
     print("\n=== CPU LOAD ===")
     print(get_cpu_load())
-
+    
+    print("\n=== CPU UTILIZATION ===")
+    print(get_cpu_utilization())

@@ -1,0 +1,307 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Operations Assistant</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <header>
+        <div>
+            <h1>AI Operations Assistant</h1>
+            <p>Linux Infrastructure Monitoring</p>
+        </div>
+        <span id="connection-status">Connecting...</span>
+    </header>
+
+    <main>
+        <section class="overview">
+            <h2>Server Overview</h2>
+
+            <div class="cards">
+                <div class="card">
+                    <p>SERVER STATUS</p>
+                    <h2 id="server-status" class="status-healthy">Loading...</h2>
+                </div>
+
+                <div class="card">
+                    <p>CPU LOAD (5 MIN)</p>
+                    <h2 id="cpu-load">--</h2>
+                </div>
+
+                <div class="card">
+                    <p>RAM USAGE</p>
+                    <h2 id="memory-usage">--</h2>
+                    <div class="progress">
+                        <div id="memory-bar" class="progress-bar"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <p>DISK USAGE</p>
+                    <h2 id="disk-usage">--</h2>
+                    <div class="progress">
+                        <div id="disk-bar" class="progress-bar"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="metrics-history">
+            <h2>Server Performance History</h2>
+            <div class="card">
+                <canvas id="metrics-chart"></canvas>
+            </div>
+        </section>
+        <section class="system-info">
+            <h2>System Information</h2>
+            <div class="card">
+                <p>Hostname: <strong id="hostname">--</strong></p>
+                <p>Operating System: <strong id="os">--</strong></p>
+                <p>Architecture: <strong id="architecture">--</strong></p>
+                <p>CPU Cores: <strong id="cpu-cores">--</strong></p>
+            </div>
+        </section>
+
+        <section class="services">
+            <h2>Service Status</h2>
+            <div class="card" id="services-list">
+                Loading services...
+            </div>
+        </section>
+
+        <section class="recommendations">
+            <h2>AI Recommendations</h2>
+            <div class="card">
+                <ul id="recommendations-list">
+                    <li>Waiting for analysis...</li>
+                </ul>
+                <p id="final-response"></p>
+            </div>
+        </section>
+
+        <footer>
+            <p>AI Operations Assistant | Portfolio Project</p>
+            <p id="last-updated">Last update: --</p>
+        </footer>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let metricsChart = null;
+
+        const historyLabels = [];
+        const cpuHistory = [];
+        const memoryHistory = [];
+        const cpuUtilizationHistory = [];
+
+        async function loadDashboard() {
+            const connection = document.getElementById("connection-status");
+
+            try {
+                const response = await fetch("/agent/health-graph");
+
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+
+                const data = await response.json();
+
+                const system = data.server_report.system;
+                const memory = data.server_report.memory;
+                const cpu = data.server_report.cpu;
+                // Collect historical metrics
+                const currentTime = new Date().toLocaleTimeString();
+
+                historyLabels.push(currentTime);
+                cpuHistory.push(cpu.load_5min);
+                memoryHistory.push(memory.usage_percent);
+                cpuUtilizationHistory.push(cpu.utilization_percent);
+
+                // Keep only the last 20 measurements
+                if (historyLabels.length > 20) {
+                    historyLabels.shift();
+                    cpuHistory.shift();
+                    memoryHistory.shift();
+                    cpuUtilizationHistory.shift();
+                }
+                const diskUsage =
+                    (system.disk_used_gb / system.disk_total_gb) * 100;
+
+                document.getElementById("server-status").textContent =
+                    data.server_status.toUpperCase();
+
+                document.getElementById("cpu-load").textContent =
+                    cpu.load_5min.toFixed(2);
+
+                document.getElementById("memory-usage").textContent =
+                    memory.usage_percent.toFixed(1) + "%";
+
+                document.getElementById("disk-usage").textContent =
+                    diskUsage.toFixed(1) + "%";
+
+                document.getElementById("hostname").textContent =
+                    system.hostname;
+
+                document.getElementById("os").textContent =
+                    system.operating_system;
+
+                document.getElementById("architecture").textContent =
+                    system.architecture;
+
+                document.getElementById("cpu-cores").textContent =
+                    system.cpu_count;
+
+                const servicesList =
+                    document.getElementById("services-list");
+                // Server status color
+                const serverStatus = document.getElementById("server-status");
+
+                serverStatus.className = "status-" + data.server_status;
+                serverStatus.textContent = data.server_status.toUpperCase();
+
+                // Function to set progress bar value and color
+                function updateProgressBar(elementId, value) {
+                    const bar = document.getElementById(elementId);
+
+                    // Keep value between 0 and 100
+                    const percentage = Math.min(100, Math.max(0, value));
+
+                    bar.style.width = percentage + "%";
+
+                    if (percentage >= 90) {
+                        bar.style.backgroundColor = "#f87171";
+                    } else if (percentage >= 70) {
+                        bar.style.backgroundColor = "#fbbf24";
+                    } else {
+                        bar.style.backgroundColor = "#4ade80";
+                    }
+                }
+
+                // Update RAM and disk
+                updateProgressBar("memory-bar", memory.usage_percent);
+                updateProgressBar("disk-bar", diskUsage);
+                // Create performance chart
+                if (!metricsChart) {
+                   const ctx = document.getElementById("metrics-chart");
+
+                   metricsChart = new Chart(ctx, {
+                       type: "line",
+                       data: {
+                           labels: historyLabels,
+                           datasets: [
+                               {
+                                   label: "CPU Load (5 min)",
+                                   data: cpuHistory,
+                                   borderColor: "#60a5fa",
+                                   backgroundColor: "#60a5fa",
+                                   yAxisID: "y",
+                                   tension: 0.3
+                               },
+                               {
+                                   label: "RAM Usage (%)",
+                                   data: memoryHistory,
+                                   borderColor: "#4ade80",
+                                   backgroundColor: "#4ade80",
+                                   yAxisID: "y1",
+                                   tension: 0.3
+                               },
+                               {
+                                   label: "CPU Utilization (%)",
+                                   data: cpuUtilizationHistory,
+                                   borderColor: "#fbbf24",
+                                   backgroundColor: "#fbbf24",
+                                   yAxisID: "y1",
+                                   tension: 0.3
+                               }
+                           ]
+                       },
+                       options: {
+                           responsive: true,
+                           animation: false,
+                           scales: {
+                               x: {
+                                   ticks: { color: "#9ca3af" }
+                               },
+                               y: {
+                                   type: "linear",
+                                   position: "left",
+                                   title: {
+                                       display: true,
+                                       text: "CPU Load"
+                                   }
+                               },
+                               y1: {
+                                   type: "linear",
+                                   position: "right",
+                                   min: 0,
+                                   max: 100,
+                                   title: {
+                                       display: true,
+                                       text: "Usage (%)"
+                                   },
+                                   grid: {
+                                       drawOnChartArea: false
+                                   }
+                               }
+                           }
+                       }
+                   });
+               } else {
+                   metricsChart.update();
+               }
+
+                servicesList.innerHTML = "";
+
+                data.server_report.services.forEach(service => {
+                    const row = document.createElement("div");
+                    row.className = "service-row";
+
+                    const name = document.createElement("strong");
+                    name.textContent = service.service;
+
+                    const status = document.createElement("span");
+                    status.textContent = service.status.toUpperCase();
+                    status.className = service.active ? "active" : "inactive";
+
+                    row.appendChild(name);
+                    row.appendChild(status);
+                    servicesList.appendChild(row);
+                });
+
+                const recommendationsList =
+                    document.getElementById("recommendations-list");
+
+                recommendationsList.innerHTML = "";
+
+                data.recommendations.forEach(recommendation => {
+                    const item = document.createElement("li");
+                    item.textContent = recommendation;
+                    recommendationsList.appendChild(item);
+                });
+
+                document.getElementById("final-response").textContent =
+                    data.final_response;
+
+                document.getElementById("last-updated").textContent =
+                    "Last update: " + new Date().toLocaleTimeString();
+
+                connection.textContent = "Connected";
+                connection.className = "connected";
+
+            } catch (error) {
+                connection.textContent = "Connection error";
+                connection.className = "disconnected";
+                console.error("Dashboard error:", error);
+            }
+        }
+
+        loadDashboard();
+        setInterval(loadDashboard, 30000);
+    </script>
+
+</body>
+</html>
+
