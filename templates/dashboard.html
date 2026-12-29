@@ -112,21 +112,32 @@
                 const system = data.server_report.system;
                 const memory = data.server_report.memory;
                 const cpu = data.server_report.cpu;
-                // Collect historical metrics
-                const currentTime = new Date().toLocaleTimeString();
+                
+                // Load historical metrics from SQLite database
+                const historyResponse = await fetch("/metrics/history?limit=20");
 
-                historyLabels.push(currentTime);
-                cpuHistory.push(cpu.load_5min);
-                memoryHistory.push(memory.usage_percent);
-                cpuUtilizationHistory.push(cpu.utilization_percent);
-
-                // Keep only the last 20 measurements
-                if (historyLabels.length > 20) {
-                    historyLabels.shift();
-                    cpuHistory.shift();
-                    memoryHistory.shift();
-                    cpuUtilizationHistory.shift();
+                if (!historyResponse.ok) {
+                    throw new Error("History HTTP " + historyResponse.status);
                 }
+
+                const history = await historyResponse.json();
+
+                // Clear previous chart data
+                historyLabels.length = 0;
+                cpuHistory.length = 0;
+                memoryHistory.length = 0;
+                cpuUtilizationHistory.length = 0;
+
+                // Populate chart with database history
+                history.forEach(metric => {
+                    historyLabels.push(
+                        new Date(metric.timestamp).toLocaleTimeString()
+                    );
+
+                    cpuHistory.push(metric.cpu_load_5min);
+                    memoryHistory.push(metric.memory_usage_percent);
+                    cpuUtilizationHistory.push(metric.cpu_utilization_percent);
+                });
                 const diskUsage =
                     (system.disk_used_gb / system.disk_total_gb) * 100;
 

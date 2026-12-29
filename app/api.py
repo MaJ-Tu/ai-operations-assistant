@@ -1,3 +1,11 @@
+import asyncio
+from contextlib import asynccontextmanager
+
+from app.database.metrics_db import (
+    init_db,
+    save_metrics,
+    get_metrics
+)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -17,13 +25,42 @@ from app.logging_config import configure_logging
 configure_logging()
 logger = logging.getLogger(__name__)
 
+async def metrics_collector():
+    """Collect and store server metrics every 30 seconds."""
+
+    while True:
+        try:
+            report = get_server_health()
+            save_metrics(report)
+
+            logger.info("Server metrics saved to database")
+
+        except Exception:
+            logger.exception("Failed to collect server metrics")
+
+        await asyncio.sleep(30)
+
 class AgentRequest(BaseModel):
     request: str
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
 
+    collector_task = asyncio.create_task(metrics_collector())
+
+    yield
+
+    collector_task.cancel()
+
+    try:
+        await collector_task
+    except asyncio.CancelledError:
+        pass
 app = FastAPI(
     title="AI Operations Assistant",
     description="Linux server health monitoring API",
-    version="0.2.0"
+    version="0.2.0",
+    lifespan=lifespan
 )
 app.mount(
     "/static",
@@ -116,3 +153,7 @@ def agent_health_graph():
         "recommendations": result["recommendations"],
         "final_response": result["final_response"]
     }
+@app.get("/metrics/history")
+def metrics_history(limit: int = 20):
+    limit = max(1, min(limit, 1000))
+    return get_metrics(limit)

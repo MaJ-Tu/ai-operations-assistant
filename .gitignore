@@ -15,3 +15,6 @@ __pycache__/
 
 # Application logs
 logs/
+
+# SQLite database
+data/
