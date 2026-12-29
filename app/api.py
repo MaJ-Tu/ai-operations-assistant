@@ -1,3 +1,5 @@
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 
 import logging
 import time
@@ -23,6 +25,13 @@ app = FastAPI(
     description="Linux server health monitoring API",
     version="0.2.0"
 )
+app.mount(
+    "/static",
+    StaticFiles(directory="static"),
+    name="static"
+)
+
+templates = Jinja2Templates(directory="templates")
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     start_time = time.perf_counter()
@@ -60,11 +69,12 @@ async def log_requests(request: Request, call_next):
         raise
 
 @app.get("/")
-def root():
-    return {
-        "message": "AI Operations Assistant is running"
-    }
-
+def dashboard(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={"request": request}
+    )
 
 @app.get("/health")
 def health():
