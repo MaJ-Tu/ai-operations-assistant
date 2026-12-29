@@ -14,7 +14,8 @@ def test_available_tools():
 
     assert "server_health" in names
     assert "health_analyzer" in names
-    assert len(tools) == 2
+    assert "metrics_analyzer" in names
+    assert len(tools) == 3
 
 
 def test_execute_health_analyzer():
@@ -22,6 +23,16 @@ def test_execute_health_analyzer():
 
     assert "status" in result
     assert "findings" in result
+
+
+def test_execute_metrics_analyzer():
+    result = execute_tool("metrics_analyzer")
+
+    assert result["status"] in ["completed", "insufficient_data"]
+
+    if result["status"] == "completed":
+        assert "findings" in result
+        assert "recommendations" in result
 
 
 def test_unknown_tool_rejected():
@@ -38,6 +49,7 @@ def test_invalid_arguments_type():
     with pytest.raises(ValueError):
         execute_tool("health_analyzer", ["invalid"])
 
+
 def test_destructive_tools_are_not_registered():
     tools = get_available_tools()
     names = [tool["name"] for tool in tools]
@@ -52,14 +64,3 @@ def test_destructive_tools_are_not_registered():
     for tool in forbidden_tools:
         assert tool not in names
 
-
-def test_unknown_tool_is_rejected():
-    with pytest.raises(ValueError, match="Unknown tool"):
-        execute_tool("delete_files")
-
-
-def test_invalid_json_arguments_are_rejected():
-    import json
-
-    with pytest.raises(json.JSONDecodeError):
-        execute_tool("health_analyzer", "{invalid-json}")

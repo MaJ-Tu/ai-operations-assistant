@@ -3,6 +3,7 @@ import json
 
 from app.tools.server_health import get_server_health
 from app.agents.health_analyzer import analyze_server_health
+from app.tools.metrics_analyzer import analyze_metrics
 
 
 # Register available tools
@@ -14,6 +15,10 @@ TOOL_REGISTRY = {
     "health_analyzer": {
         "function": analyze_server_health,
         "description": "Analyze Linux server health and identify critical issues, warnings and informational findings."
+    },
+        "metrics_analyzer": {
+        "function": analyze_metrics,
+        "description": "Analyze historical Linux server metrics including CPU load, CPU utilization, memory and disk usage. Identify trends and provide recommendations."
     }
 }
 
